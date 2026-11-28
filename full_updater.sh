@@ -212,7 +212,7 @@ reboot_check() {
 
 # Header
 printf "${BLUE}=============================================================================${NC}\n"
-printf "${BLUE}===                         System Update Script                        ===${NC}\n"
+printf "${BLUE}===                         System Update Script                          ===${NC}\n"
 printf "${BLUE}=============================================================================${NC}\n"
 echo ""
 
