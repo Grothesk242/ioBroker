@@ -166,8 +166,8 @@ wait_for_js_controller_start() {
     done
 }
 
-# Check if this is a Multihost Slave (using node to parse JSON)
-is_multihost_slave() {
+# Check if this is a Multihost Secondary (using node to parse JSON)
+is_multihost_secondary() {
     local db_host
     db_host=$(node -e 'const c=require("/opt/iobroker/iobroker-data/iobroker.json");const h=c.objects&&c.objects.host;console.log(Array.isArray(h)?h[0]:(h||""))' 2>/dev/null || echo "")
     case "$db_host" in
@@ -292,11 +292,11 @@ iobroker update >"$UPDATE_LOG" 2>&1 || true
 
 # Check if js-controller needs to be updated
 if grep -q "js-controller.*Updatable" "$UPDATE_LOG"; then
-    # Skip upgrade self on Multihost Slave
-    if is_multihost_slave; then
-        printf "${YELLOW}Warning: This is a Multihost Slave.${NC}\n"
-        printf "${YELLOW}To update a Multihost Slave, you must first update the Master system.${NC}\n"
-        printf "${YELLOW}After the Master is updated, manually run the following command on each Slave:${NC}\n"
+    # Skip upgrade self on Multihost Secondary
+    if is_multihost_secondary; then
+        printf "${YELLOW}Warning: This is a Multihost Secondary.${NC}\n"
+        printf "${YELLOW}To update a Multihost Secondary, you must first update the Primary system.${NC}\n"
+        printf "${YELLOW}After the Primary is updated, manually run the following command on each Secondary:${NC}\n"
         printf "${GREEN}iob upgrade self${NC}\n\n"
 
     elif [[ "$IS_CONTAINER" == true ]]; then
