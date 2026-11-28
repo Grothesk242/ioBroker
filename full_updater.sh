@@ -17,6 +17,7 @@ nodejs_update=false
 IOB_WAS_STOPPED=false # Track if ioBroker was stopped to restart on error
 
 # Prevent parallel execution
+# (Exit codes: 130 = SIGINT (Ctrl+C), 143 = SIGTERM)
 LOCK_FILE="/tmp/full_updater.lock"
 
 exec 200>"$LOCK_FILE"
@@ -42,7 +43,9 @@ cleanup() {
     fi
 }
 
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # Clear screen only when running interactively
 if [[ -t 1 ]]; then
@@ -165,7 +168,14 @@ wait_for_js_controller_start() {
 
 # Check if this is a Multihost Slave (using node to parse JSON)
 is_multihost_slave() {
-    node -e 'const c=require("/opt/iobroker/iobroker-data/iobroker.json");console.log((c.system&&c.system.hostType=="slave")?"true":"false")' 2>/dev/null | grep -q "true"
+    local db_host
+    db_host=$(node -e 'const c=require("/opt/iobroker/iobroker-data/iobroker.json");const h=c.objects&&c.objects.host;console.log(Array.isArray(h)?h[0]:(h||""))' 2>/dev/null || echo "")
+    case "$db_host" in
+    "" | 127.0.0.1 | localhost | 0.0.0.0 | ::1) return 1 ;;
+    esac
+    # Check if db_host is the host's own IP
+    hostname -I 2>/dev/null | tr ' ' "\n" | grep -qxF "$db_host" && return 1
+    return 0
 }
 
 # Prüft, ob ein Debian-Paket wirklich installiert ist
@@ -288,6 +298,9 @@ if grep -q "js-controller.*Updatable" "$UPDATE_LOG"; then
         printf "${YELLOW}To update a Multihost Slave, you must first update the Master system.${NC}\n"
         printf "${YELLOW}After the Master is updated, manually run the following command on each Slave:${NC}\n"
         printf "${GREEN}iob upgrade self${NC}\n\n"
+
+    elif [[ "$IS_CONTAINER" == true ]]; then
+        printf "${YELLOW}Warning: In Docker, 'upgrade self' should be done via the image's maintenance mode. Skipping.${NC}\n"
     else
         printf "${YELLOW}js-controller needs to be updated. Stopping ioBroker...${NC}\n"
 
