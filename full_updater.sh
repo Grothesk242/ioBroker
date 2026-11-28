@@ -170,6 +170,9 @@ wait_for_js_controller_start() {
 is_multihost_secondary() {
     local db_host
     db_host=$(node -e 'const c=require("/opt/iobroker/iobroker-data/iobroker.json");const h=c.objects&&c.objects.host;console.log(Array.isArray(h)?h[0]:(h||""))' 2>/dev/null || echo "")
+    local db_ip
+    db_ip=$(getent ahosts "$db_host" 2>/dev/null | awk '{print $1; exit}')
+    [[ -n "$db_ip" ]] && db_host="$db_ip"
     case "$db_host" in
     "" | 127.0.0.1 | localhost | 0.0.0.0 | ::1) return 1 ;;
     esac
@@ -316,7 +319,8 @@ if grep -q "js-controller.*Updatable" "$UPDATE_LOG"; then
         fi
         printf "${GREEN}Done.${NC}\n"
         echo ""
-
+        printf "${YELLOW}Note: After upgrading the Primary, you must also run 'iob upgrade self' on all Secondary hosts!${NC}\n"
+        echo ""
         printf "${YELLOW}Starting ioBroker...${NC}\n"
         if ! iobroker start; then
             printf "${RED}Error: Failed to start ioBroker.${NC}\n"
@@ -329,7 +333,11 @@ if grep -q "js-controller.*Updatable" "$UPDATE_LOG"; then
         IOB_WAS_STOPPED=false
     fi
 fi
-
+if is_multihost_secondary; then
+    printf "${YELLOW}Warning: This is a Secondary host. Some adapters may require a newer js-controller.${NC}\n"
+    printf "${YELLOW}Ensure the Primary is updated first, then run 'iob upgrade self' on this host.${NC}\n"
+    echo ""
+fi
 # Install all other ioBroker updates
 printf "${YELLOW}Installing ioBroker updates...${NC}\n"
 if ! iobroker upgrade --all; then
