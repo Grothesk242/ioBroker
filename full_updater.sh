@@ -23,22 +23,22 @@ LOCK_FILE="/tmp/full_updater.lock"
 exec 200>"$LOCK_FILE"
 
 if ! flock -n 200; then
-    printf "${RED}Error: Another instance of full_updater is already running.${NC}\n"
+    printf '%sError: Another instance of full_updater is already running.%s\n' ${RED} ${NC}
     exit 1
 fi
 
 # Detect Docker containers only (where apt-get should not be used)
 if [[ -f "/.dockerenv" ]] || [[ "$(systemd-detect-virt --container 2>/dev/null)" == "docker" ]]; then
     IS_CONTAINER=true
-    printf "${YELLOW}Docker container detected.${NC}\n"
-    printf "${YELLOW}OS package updates (apt-get) will be skipped.${NC}\n\n"
+    printf '%sDocker container detected.%s\n' ${YELLOW} ${NC}
+    printf '%sOS package updates (apt-get) will be skipped.%s\n\n' ${YELLOW} ${NC}
 fi
 
 # Cleanup temporary files and restart ioBroker if it was stopped
 cleanup() {
     [[ -n "${UPDATE_LOG:-}" ]] && rm -f "${UPDATE_LOG:-}"
     if [[ "$IOB_WAS_STOPPED" == true ]]; then
-        printf "${YELLOW}Restarting ioBroker after error...${NC}\n"
+        printf '%sRestarting ioBroker after error...%s\n' ${YELLOW} ${NC}
         iobroker start >/dev/null 2>&1 || true
     fi
 }
@@ -57,7 +57,7 @@ set_node_capabilities() {
     local node_bin
     node_bin=$(readlink -f "$(command -v node)" 2>/dev/null || echo "")
     if [[ -z "$node_bin" ]]; then
-        printf "${RED}Error: Node.js binary not found. Capabilities were not set, please run 'iob fix'.${NC}\n"
+        printf "%sError: Node.js binary not found. Capabilities were not set, please run 'iob fix'.%s\n" ${RED} ${NC}
         return 1
     fi
 
@@ -68,11 +68,11 @@ set_node_capabilities() {
         if [[ -z "$capbnd" ]] || (((16#$capbnd >> bit) & 1)); then
             caps+=("${name%%:*}")
         else
-            printf "${YELLOW}Warning: ${name%%:*} is not available on this system and was not granted to Node.js.${NC}\n"
+            printf '%sWarning: ${name%%:*} is not available on this system and was not granted to Node.js.%s\n' ${YELLOW} ${NC}
         fi
     done
     if [[ ${#caps[@]} -eq 0 ]]; then
-        printf "${RED}Error: No capabilities can be granted to Node.js. Adapters that need privileged ports or raw sockets will not work.${NC}\n"
+        printf '%sError: No capabilities can be granted to Node.js. Adapters that need privileged ports or raw sockets will not work.%s\n' ${RED} ${NC}
         return 1
     fi
 
@@ -81,12 +81,12 @@ set_node_capabilities() {
         IFS=,
         echo "${caps[*]}"
     )+eip"
-    printf "${YELLOW}Granting $caps_arg to $node_bin...${NC}\n"
+    printf '%sGranting $caps_arg to $node_bin...%s\n' ${YELLOW} ${NC}
     if ! sudo setcap "$caps_arg" "$node_bin"; then
-        printf "${RED}Error: Failed to set the capabilities. Adapters that need privileged ports or raw sockets will not work until you run 'iob fix'.${NC}\n"
+        printf "%sError: Failed to set the capabilities. Adapters that need privileged ports or raw sockets will not work until you run 'iob fix'.%s\n" ${RED} ${NC}
         return 1
     fi
-    printf "${GREEN}Done.${NC}\n\n"
+    printf '%sDone.%s\n\n' ${GREEN} ${NC}
     echo ""
     return 0
 }
@@ -95,18 +95,18 @@ set_node_capabilities() {
 stop_iobroker() {
     local stop_result=0
 
-    printf "${YELLOW}Stopping ioBroker...${NC}\n\n"
+    printf '%sStopping ioBroker...%s\n\n' ${YELLOW} ${NC}
 
     timeout --foreground --kill-after=10s \
         "${STOP_TIMEOUT}s" iobroker stop || stop_result=$?
 
     if ((stop_result != 0)); then
-        printf "${YELLOW}Warning: 'iobroker stop' returned status %d or exceeded the timeout. Checking whether js-controller has stopped nevertheless.${NC}\n" \
+        printf "%sWarning: 'iobroker stop' returned status %d or exceeded the timeout. Checking whether js-controller has stopped nevertheless.%s\n" ${YELLOW} ${NC} \
             "$stop_result"
     fi
 
     if ! wait_for_js_controller_stop; then
-        printf "${RED}Error: js-controller is still running.${NC}\n"
+        printf '%sError: js-controller is still running.%s\n' ${RED} ${NC}
         return 1
     fi
 
@@ -116,12 +116,12 @@ stop_iobroker() {
 
 # Function to wait until js-controller is fully stopped
 wait_for_js_controller_stop() {
-    printf "${YELLOW}Waiting until js-controller is fully stopped...${NC}"
+    printf '%sWaiting until js-controller is fully stopped...%s' ${YELLOW} ${NC}
     local elapsed=0
 
     while pgrep -f "iobroker.js-controller" >/dev/null; do
         if [ "$elapsed" -ge "$STOP_TIMEOUT" ]; then
-            printf "\n${RED}Timeout: js-controller did not stop within ${STOP_TIMEOUT} seconds.${NC}\n"
+            printf '\n%sTimeout: js-controller did not stop within ${STOP_TIMEOUT} seconds.%s\n' ${RED} ${NC}
             return 1
         fi
 
@@ -130,13 +130,13 @@ wait_for_js_controller_stop() {
         elapsed=$((elapsed + 1))
     done
 
-    printf "\n${GREEN}Done.${NC}\n\n"
+    printf '\n%sDone.%s\n\n' ${GREEN} ${NC}
     return 0
 }
 
 # Function to wait until js-controller is fully started
 wait_for_js_controller_start() {
-    printf "${YELLOW}Waiting until js-controller is fully started...${NC}"
+    printf '%sWaiting until js-controller is fully started...%s' ${YELLOW} ${NC}
     local elapsed=0
 
     # Get hostname from iobroker.json using node (handles nested JSON)
@@ -145,7 +145,7 @@ wait_for_js_controller_start() {
 
     while true; do
         if [[ "$elapsed" -ge "$START_TIMEOUT" ]]; then
-            printf "\n${RED}Timeout: js-controller did not become alive within ${START_TIMEOUT} seconds.${NC}\n"
+            printf '\n%sTimeout: js-controller did not become alive within ${START_TIMEOUT} seconds.%s\n' ${RED} ${NC}
             return 1
         fi
 
@@ -156,7 +156,7 @@ wait_for_js_controller_start() {
         if [[ "$alive_status" == "true" ]]; then
             # Additional wait time after upgrade
             sleep 5
-            printf "\n${GREEN}Done.${NC}\n\n"
+            printf '\n%sDone.%s\n\n' ${GREEN} ${NC}
             return 0
         fi
 
@@ -177,7 +177,7 @@ is_multihost_secondary() {
     "" | 127.0.0.1 | localhost | 0.0.0.0 | ::1) return 1 ;;
     esac
     # Check if db_host is the host's own IP
-    hostname -I 2>/dev/null | tr ' ' "\n" | grep -qxF "$db_host" && return 1
+    hostname -I 2>/dev/null | tr ' ' '\n' | grep -qxF "$db_host" && return 1
     return 0
 }
 
@@ -187,7 +187,7 @@ pkg_installed() {
 }
 
 reboot_check() {
-    printf "${BLUE}=============================================================================${NC}\n"
+    printf '%s=============================================================================%s\n' ${BLUE} ${NC}
 
     # --- Check: benötigte Pakete -------------------------------------------
     local missing=()
@@ -195,41 +195,41 @@ reboot_check() {
     pkg_installed needrestart || missing+=(needrestart)
 
     if ((${#missing[@]} > 0)); then
-        printf "${YELLOW}NOTE: Reboot detection is incomplete, the following package(s) are missing:${NC}\n"
-        printf "${YELLOW}  %s${NC}\n" "${missing[*]}"
-        printf "${YELLOW}Please install with:${NC}\n"
-        printf "${GREEN}  sudo apt install %s${NC}\n" "${missing[*]}"
+        printf '%sNOTE: Reboot detection is incomplete, the following package(s) are missing:%s\n' ${YELLOW} ${NC}
+        printf '%s  %s%s\n' ${YELLOW} ${NC}  "${missing[*]}"
+        printf '%sPlease install with:%s\n' ${YELLOW} ${NC}
+        printf '%s  sudo apt install %s%s\n' ${GREEN} ${NC}  "${missing[*]}"
         echo ""
     fi
 
     # --- Check: Reboot-Marker ----------------------------------------------
     if [[ -f /var/run/reboot-required ]]; then
-        printf "${RED}IMPORTANT: The system needs to be REBOOTED to complete the changes!${NC}\n"
+        printf '%sIMPORTANT: The system needs to be REBOOTED to complete the changes!%s\n' ${RED} ${NC}
         echo ""
-        printf "${YELLOW}Please execute the following command:${NC}\n"
-        printf "${GREEN}sudo reboot${NC}\n"
+        printf '%sPlease execute the following command:%s\n' ${YELLOW} ${NC}
+        printf '%ssudo reboot%s\n' ${GREEN} ${NC}
     else
-        printf "${GREEN}All updates have been installed successfully. No reboot required.${NC}\n"
+        printf '%sAll updates have been installed successfully. No reboot required.%s\n' ${GREEN} ${NC}
     fi
 }
 
 # Header
-printf "${BLUE}=============================================================================${NC}\n"
-printf "${BLUE}===                         System Update Script                          ===${NC}\n"
-printf "${BLUE}=============================================================================${NC}\n"
+printf '%s=============================================================================%s\n' ${BLUE} ${NC}
+printf '%s===                         System Update Script                          ===%s\n' ${BLUE} ${NC}
+printf '%s=============================================================================%s\n' ${BLUE} ${NC}
 echo ""
 
 # 1. Update package lists
 if [[ "$IS_CONTAINER" == false ]]; then
 
-    printf "${YELLOW}1. Updating package lists...${NC}\n\n"
+    printf '%s1. Updating package lists...%s\n\n' ${YELLOW} ${NC}
 
     if ! sudo apt-get update; then
-        printf "${RED}Error: Failed to update package lists.${NC}\n"
+        printf '%sError: Failed to update package lists.%s\n' ${RED} ${NC}
         exit 1
     fi
 
-    printf "${GREEN}Done.${NC}\n"
+    printf '%sDone.%s\n' ${GREEN} ${NC}
     echo ""
 
     # Check if nodejs will be updated
@@ -240,55 +240,55 @@ if [[ "$IS_CONTAINER" == false ]]; then
     # Stop ioBroker before upgrading nodejs
     if [[ "$nodejs_update" == true ]]; then
         if ! stop_iobroker; then
-            printf "${RED}Error: Failed to stop ioBroker properly.${NC}\n"
+            printf '%sError: Failed to stop ioBroker properly.%s\n' ${RED} ${NC}
             exit 1
         fi
     fi
 
-    printf "${YELLOW}2. Performing system upgrade...${NC}\n\n"
+    printf '%s2. Performing system upgrade...%s\n\n' ${YELLOW} ${NC}
 
     if ! sudo apt-get "$APT_COMMAND" -y; then
-        printf "${RED}Error: System upgrade failed.${NC}\n"
+        printf '%sError: System upgrade failed.%s\n' ${RED} ${NC}
         exit 1
     fi
 
-    printf "${GREEN}Done.${NC}\n"
+    printf '%sDone.%s\n' ${GREEN} ${NC}
     echo ""
 
 else
 
-    printf "${YELLOW}Skipping OS package updates because a Docker container was detected.${NC}\n\n"
+    printf '%sSkipping OS package updates because a Docker container was detected.%s\n\n' ${YELLOW} ${NC}
 
 fi
 
 # If nodejs was updated, restore capabilities and start ioBroker again
 if [[ "$nodejs_update" == true && "$IS_CONTAINER" == false ]]; then
 
-    printf "${YELLOW}nodejs has been updated. Restoring Node.js capabilities...${NC}\n\n"
+    printf '%snodejs has been updated. Restoring Node.js capabilities...%s\n\n' ${YELLOW} ${NC}
 
     if ! set_node_capabilities; then
-        printf "${YELLOW}Warning: Capabilities could not be set. ioBroker will still be started, but adapters that need privileged ports or raw sockets will not work until you run 'iob fix'.${NC}\n"
+        printf "%sWarning: Capabilities could not be set. ioBroker will still be started, but adapters that need privileged ports or raw sockets will not work until you run 'iob fix'.%s\n" ${YELLOW} ${NC}
     fi
 
-    printf "${YELLOW}Starting ioBroker...${NC}\n\n"
+    printf '%sStarting ioBroker...%s\n\n' ${YELLOW} ${NC}
 
     if ! iobroker start; then
-        printf "${RED}Error: Failed to start ioBroker.${NC}\n"
+        printf '%sError: Failed to start ioBroker.%s\n' ${RED} ${NC}
         exit 1
     fi
 
     if ! wait_for_js_controller_start; then
-        printf "${RED}Error: ioBroker did not start properly.${NC}\n"
+        printf '%sError: ioBroker did not start properly.%s\n' ${RED} ${NC}
         exit 1
     fi
     IOB_WAS_STOPPED=false
 fi
 
 # 3. Check and install ioBroker updates
-printf "${YELLOW}3. Checking for ioBroker updates...${NC}\n\n"
+printf '%s3. Checking for ioBroker updates...%s\n\n' ${YELLOW} ${NC}
 
 UPDATE_LOG=$(mktemp -t full_updater.XXXXXX.log) || {
-    printf "${RED}Error: Failed to create temporary file.${NC}\n"
+    printf '%sError: Failed to create temporary file.%s\n' ${RED} ${NC}
     exit 1
 }
 iobroker update >"$UPDATE_LOG" 2>&1 || true
@@ -297,59 +297,59 @@ iobroker update >"$UPDATE_LOG" 2>&1 || true
 if grep -q "js-controller.*Updatable" "$UPDATE_LOG"; then
     # Skip upgrade self on Multihost Secondary
     if is_multihost_secondary; then
-        printf "${YELLOW}Warning: This is a Multihost Secondary.${NC}\n"
-        printf "${YELLOW}To update a Multihost Secondary, you must first update the Primary system.${NC}\n"
-        printf "${YELLOW}After the Primary is updated, manually run the following command on each Secondary:${NC}\n"
-        printf "${GREEN}iob upgrade self${NC}\n\n"
+        printf '%sWarning: This is a Multihost Secondary.%s\n' ${YELLOW} ${NC}
+        printf '%sTo update a Multihost Secondary, you must first update the Primary system.%s\n' ${YELLOW} ${NC}
+        printf '%sAfter the Primary is updated, manually run the following command on each Secondary:%s\n' ${YELLOW} ${NC}
+        printf '%siob upgrade self%s\n\n' ${GREEN} ${NC}
 
     elif [[ "$IS_CONTAINER" == true ]]; then
-        printf "${YELLOW}Warning: In Docker, 'upgrade self' should be done via the image's maintenance mode. Skipping.${NC}\n"
+        printf "%sWarning: In Docker, 'upgrade self' should be done via the image's maintenance mode. Skipping.%s\n" ${YELLOW} ${NC}
     else
-        printf "${YELLOW}js-controller needs to be updated. Stopping ioBroker...${NC}\n"
+        printf '%sjs-controller needs to be updated. Stopping ioBroker...%s\n' ${YELLOW} ${NC}
 
         if ! stop_iobroker; then
-            printf "${RED}Error: Failed to stop ioBroker properly.${NC}\n"
+            printf '%sError: Failed to stop ioBroker properly.%s\n' ${RED} ${NC}
             exit 1
         fi
 
-        printf "${YELLOW}Updating js-controller...${NC}\n"
+        printf '%sUpdating js-controller...%s\n' ${YELLOW} ${NC}
         if ! iobroker upgrade self; then
-            printf "${RED}Error: Failed to update js-controller.${NC}\n"
+            printf '%sError: Failed to update js-controller.%s\n' ${RED} ${NC}
             exit 1
         fi
-        printf "${GREEN}Done.${NC}\n"
+        printf '%sDone.%s\n' ${GREEN} ${NC}
         echo ""
-        printf "${YELLOW}Note: After upgrading the Primary, you must also run 'iob upgrade self' on all Secondary hosts!${NC}\n"
+        printf "%sNote: After upgrading the Primary, you must also run 'iob upgrade self' on all Secondary hosts!%s\n" ${YELLOW} ${NC}
         echo ""
-        printf "${YELLOW}Starting ioBroker...${NC}\n"
+        printf '%sStarting ioBroker...%s\n' ${YELLOW} ${NC}
         if ! iobroker start; then
-            printf "${RED}Error: Failed to start ioBroker.${NC}\n"
+            printf '%sError: Failed to start ioBroker.%s\n' ${RED} ${NC}
             exit 1
         fi
         if ! wait_for_js_controller_start; then
-            printf "${RED}Error: ioBroker did not start properly.${NC}\n"
+            printf '%sError: ioBroker did not start properly.%s\n' ${RED} ${NC}
             exit 1
         fi
         IOB_WAS_STOPPED=false
     fi
 fi
 if is_multihost_secondary; then
-    printf "${YELLOW}Warning: This is a Secondary host. Some adapters may require a newer js-controller.${NC}\n"
-    printf "${YELLOW}Ensure the Primary is updated first, then run 'iob upgrade self' on this host.${NC}\n"
+    printf '%sWarning: This is a Secondary host. Some adapters may require a newer js-controller.%s\n' ${YELLOW} ${NC}
+    printf "%sEnsure the Primary is updated first, then run 'iob upgrade self' on this host.%s\n" ${YELLOW} ${NC}
     echo ""
 fi
 # Install all other ioBroker updates
-printf "${YELLOW}Installing ioBroker updates...${NC}\n"
+printf '%sInstalling ioBroker updates...%s\n' ${YELLOW} ${NC}
 if ! iobroker upgrade --all; then
-    printf "${RED}Error: Failed to install ioBroker updates.${NC}\n"
+    printf '%sError: Failed to install ioBroker updates.%s\n' ${RED} ${NC}
     exit 1
 fi
-printf "${GREEN}Done.${NC}\n"
+printf '%sDone.%s\n' ${GREEN} ${NC}
 echo ""
 
 # 4. Check if a reboot is required (skipped in Docker containers)
 if [[ "$IS_CONTAINER" == false ]]; then
-    printf "${YELLOW}4. Checking reboot requirements...${NC}\n\n"
+    printf '%s4. Checking reboot requirements...%s\n\n' ${YELLOW} ${NC}
     reboot_check
     echo ""
 fi
