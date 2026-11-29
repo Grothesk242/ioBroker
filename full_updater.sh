@@ -181,7 +181,7 @@ is_multihost_secondary() {
     [[ -n "$db_ip" ]] && db_host="$db_ip"
 
     case "$db_host" in
-    "" | 127.0.0.1 | localhost | 0.0.0.0 | ::1) return 1 ;;
+    "" | 127.* | localhost | 0.0.0.0 | ::1) return 1 ;;
     esac
 
     # Check if db_host is the host's own IP
@@ -332,7 +332,7 @@ if grep -q "js-controller.*Updatable" "$UPDATE_LOG"; then
         printf '%b\n' "${GREEN}Done.${NC}"
         echo ""
 
-        printf '%b\n' "${YELLOW}Note: After upgrading the Primary, you must also run 'iob upgrade self' on all Secondary hosts!${NC}"
+        printf '%sNote: If you have Secondary hosts, you must also run '"iob upgrade self"' on all Secondary hosts!%s\n' "${YELLOW}" "${NC}"
         echo ""
 
         printf '%b\n' "${YELLOW}Starting ioBroker...${NC}"
