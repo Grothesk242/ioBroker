@@ -50,10 +50,6 @@ EXAMPLES:
   $(basename "$0")              # Run with interactive confirmation for adapter upgrades
   $(basename "$0") -y           # Run with automatic confirmation for adapter upgrades
   $(basename "$0") --help       # Show this help message
-
-NOTE:
-  This script must be run as root or with sudo privileges.
-  It will automatically restart ioBroker if it was stopped during the update process.
 EOF
 }
 
