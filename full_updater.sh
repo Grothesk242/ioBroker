@@ -15,10 +15,66 @@ APT_COMMAND="upgrade"
 IS_CONTAINER=false
 nodejs_update=false
 IOB_WAS_STOPPED=false # Track if ioBroker was stopped to restart on error
+AUTO_CONFIRM=false # Flag for -y option to auto-confirm ioBroker adapter upgrades
 
 # Prevent parallel execution
 # (Exit codes: 130 = SIGINT (Ctrl+C), 143 = SIGTERM)
 LOCK_FILE="/tmp/full_updater.lock"
+
+# --- Help function ---
+show_help() {
+    cat <<EOF
+Usage: $(basename "$0") [OPTIONS]
+
+A comprehensive update script for ioBroker and the underlying system.
+
+OPTIONS:
+  -y, --yes           Automatically confirm ioBroker adapter upgrades (equivalent to 'iob upgrade --all -y')
+  -h, --help          Show this help message and exit
+
+DESCRIPTION:
+  This script performs the following updates:
+  1. Updates system package lists (apt-get update)
+  2. Performs system upgrade (apt-get upgrade)
+  3. Updates Node.js capabilities if nodejs was updated
+  4. Updates js-controller (iobroker upgrade self)
+  5. Updates all ioBroker adapters (iobroker upgrade --all)
+
+  In Docker containers, OS package updates (apt-get) are skipped.
+
+  For Multihost Secondary systems:
+  - js-controller upgrade must be done manually on each Secondary after Primary is updated
+  - This script will warn and provide instructions for Secondary hosts
+
+EXAMPLES:
+  $(basename "$0")              # Run with interactive confirmation for adapter upgrades
+  $(basename "$0") -y           # Run with automatic confirmation for adapter upgrades
+  $(basename "$0") --help       # Show this help message
+
+NOTE:
+  This script must be run as root or with sudo privileges.
+  It will automatically restart ioBroker if it was stopped during the update process.
+EOF
+}
+
+# --- Parse command line options ---
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -y|--yes)
+            AUTO_CONFIRM=true
+            shift
+            ;;
+        -h|--help)
+            show_help
+            exit 0
+            ;;
+        *)
+            printf '%b\n' "${RED}Error: Unknown option: $1${NC}"
+            printf '%b\n' "${YELLOW}Use --help for usage information.${NC}"
+            exit 1
+            ;;
+    esac
+done
 
 exec 200>"$LOCK_FILE"
 
@@ -332,7 +388,7 @@ if grep -q "js-controller.*Updatable" "$UPDATE_LOG"; then
         printf '%b\n' "${GREEN}Done.${NC}"
         echo ""
 
-        printf '%sNote: If you have Secondary hosts, you must also run '"iob upgrade self"' on all Secondary hosts!%s\n' "${YELLOW}" "${NC}"
+        printf '%bNote: If you have Secondary hosts, you must also run "iob upgrade self" on all Secondary hosts!%b\n' "${YELLOW}" "${NC}"
         echo ""
 
         printf '%b\n' "${YELLOW}Starting ioBroker...${NC}"
@@ -360,7 +416,13 @@ fi
 # Install all other ioBroker updates
 printf '%b\n' "${YELLOW}Installing ioBroker updates...${NC}"
 
-if ! iobroker upgrade --all; then
+# Build the upgrade command based on AUTO_CONFIRM flag
+UPGRADE_CMD="iobroker upgrade --all"
+if [[ "$AUTO_CONFIRM" == true ]]; then
+    UPGRADE_CMD="iobroker upgrade --all -y"
+fi
+
+if ! $UPGRADE_CMD; then
     printf '%b\n' "${RED}Error: Failed to install ioBroker updates.${NC}"
     exit 1
 fi
