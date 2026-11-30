@@ -29,7 +29,7 @@ Usage: $(basename "$0") [OPTIONS]
 A comprehensive update script for ioBroker and the underlying system.
 
 OPTIONS:
-  -y, --yes           Automatically confirm ioBroker adapter upgrades (equivalent to 'iob upgrade --all -y')
+  -y, --yes           Automatically confirm ioBroker adapter upgrades (equivalent to 'iob upgrade all -y')
   -h, --help          Show this help message and exit
 
 DESCRIPTION:
@@ -38,7 +38,7 @@ DESCRIPTION:
   2. Performs system upgrade (apt-get upgrade)
   3. Updates Node.js capabilities if nodejs was updated
   4. Updates js-controller (iobroker upgrade self)
-  5. Updates all ioBroker adapters (iobroker upgrade --all)
+  5. Updates all ioBroker adapters (iobroker upgrade all)
 
   In Docker containers, OS package updates (apt-get) are skipped.
 
@@ -417,9 +417,9 @@ fi
 printf '%b\n' "${YELLOW}Installing ioBroker updates...${NC}"
 
 # Build the upgrade command based on AUTO_CONFIRM flag
-UPGRADE_CMD="iobroker upgrade --all"
+UPGRADE_CMD="iobroker upgrade all"
 if [[ "$AUTO_CONFIRM" == true ]]; then
-    UPGRADE_CMD="iobroker upgrade --all -y"
+    UPGRADE_CMD="iobroker upgrade all -y"
 fi
 
 if ! $UPGRADE_CMD; then
