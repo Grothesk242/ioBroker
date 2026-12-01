@@ -11,11 +11,11 @@ NC='\033[0m' # No Color
 # Configuration
 STOP_TIMEOUT=300
 START_TIMEOUT=120
-APT_COMMAND="upgrade"
+APT_COMMAND="dist-upgrade"
 IS_CONTAINER=false
 nodejs_update=false
 IOB_WAS_STOPPED=false # Track if ioBroker was stopped to restart on error
-AUTO_CONFIRM=false # Flag for -y option to auto-confirm ioBroker adapter upgrades
+AUTO_CONFIRM=false    # Flag for -y option to auto-confirm ioBroker adapter upgrades
 
 # Prevent parallel execution
 # (Exit codes: 130 = SIGINT (Ctrl+C), 143 = SIGTERM)
@@ -56,19 +56,19 @@ EOF
 # --- Parse command line options ---
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        -y|--yes)
-            AUTO_CONFIRM=true
-            shift
-            ;;
-        -h|--help)
-            show_help
-            exit 0
-            ;;
-        *)
-            printf '%b\n' "${RED}Error: Unknown option: $1${NC}"
-            printf '%b\n' "${YELLOW}Use --help for usage information.${NC}"
-            exit 1
-            ;;
+    -y | --yes)
+        AUTO_CONFIRM=true
+        shift
+        ;;
+    -h | --help)
+        show_help
+        exit 0
+        ;;
+    *)
+        printf '%b\n' "${RED}Error: Unknown option: $1${NC}"
+        printf '%b\n' "${YELLOW}Use --help for usage information.${NC}"
+        exit 1
+        ;;
     esac
 done
 
