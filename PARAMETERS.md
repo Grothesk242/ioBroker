@@ -145,10 +145,13 @@ iob diag --help
 ### Direct Diagnostic Script
 
 ```bash
-./diag.sh [OPTIONS]
+./diag.sh [OPTIONS]        # Linux/macOS/FreeBSD
+.\diag.ps1 [OPTIONS]       # Windows (PowerShell)
 ```
 
-Uses the same parameters as `iob diag` above.
+Both use the same parameters as `iob diag` above. On Windows `diag.ps1` must be run from a
+PowerShell window (the ioBroker service normally requires administrator rights, so an elevated
+prompt is expected).
 
 ## Maintenance Commands
 
